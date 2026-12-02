@@ -420,6 +420,19 @@ function afficherPied(info) {
   $('pied').textContent = `Source : NASA FIRMS, instrument MODIS (Terra et Aqua), ${info.nom}. Période couverte : du ${ddmm(debut)} au ${ddmm(fin)}.`;
 }
 
+/* Explique la cause la plus probable quand le catalogue de l'API ne se charge pas. */
+function messageCatalogue(e) {
+  if (location.protocol === 'file:') {
+    return 'Le navigateur refuse de lire les fichiers de données quand la page est ouverte directement depuis le disque. Ouvrez le site publié sur GitHub Pages.';
+  }
+  if (/HTTP 404/.test(e.message)) {
+    return 'Les fichiers de l’API sont introuvables (' + e.message + '). Le site affiché n’est pas celui construit par l’automatisation : ' +
+      'dans le dépôt, Settings > Pages > Source doit être « GitHub Actions », et l’adresse à ouvrir est celle de la racine du site, sans « /site ». ' +
+      'Voir la section Dépannage du README.';
+  }
+  return 'Impossible de charger le catalogue de l’API (' + e.message + '). Vérifiez votre connexion et rechargez la page.';
+}
+
 async function demarrer() {
   brancherFiltres();
   const depart = (location.hash || '').slice(1);
@@ -428,7 +441,7 @@ async function demarrer() {
     CATALOGUE = await getJSON(CONFIG.API + '/index.json');
   } catch (e) {
     $('resume').textContent = '';
-    erreur('Impossible de charger le catalogue de l’API (' + e.message + '). Si vous ouvrez le fichier directement depuis le disque, publiez le site (GitHub Pages) ou servez le dossier avec un serveur web : le navigateur refuse de lire les fichiers de données autrement.');
+    erreur(messageCatalogue(e));
     return;
   }
   if (!CATALOGUE.pays.length) { $('resume').textContent = ''; erreur('Aucun pays disponible dans l’API.'); return; }

@@ -248,7 +248,13 @@ async function demarrer() {
     CATALOGUE = await getJSON(API + '/index.json');
   } catch (e) {
     $('bulletin').replaceChildren();
-    erreur('Impossible de charger le catalogue de l’API (' + e.message + '). Ouvrez le site publié (GitHub Pages) : le navigateur refuse de lire les fichiers de données depuis le disque.');
+    erreur(
+      location.protocol === 'file:'
+        ? 'Le navigateur refuse de lire les fichiers de données quand la page est ouverte directement depuis le disque. Ouvrez le site publié sur GitHub Pages.'
+        : /HTTP 404/.test(e.message)
+          ? 'Les fichiers de l’API sont introuvables (' + e.message + '). Le site affiché n’est pas celui construit par l’automatisation : dans le dépôt, Settings > Pages > Source doit être « GitHub Actions ». Voir la section Dépannage du README.'
+          : 'Impossible de charger le catalogue de l’API (' + e.message + '). Vérifiez votre connexion et rechargez la page.'
+    );
     return;
   }
   $('b-pays').replaceChildren(...CATALOGUE.pays.map((p) => new Option(p.nom, p.code)));

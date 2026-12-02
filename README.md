@@ -10,10 +10,26 @@ Aucun serveur ni base de données : à chaque mise à jour des données, une aut
 
 ## Mise en ligne (une seule fois)
 
-1. Créer un dépôt **public** sur GitHub et y envoyer le contenu de ce dossier (y compris le dossier caché `.github`).
-2. Dans le dépôt : **Settings**, puis **Pages**, puis **Build and deployment**, et choisir **Source : GitHub Actions**.
-3. Aller dans l'onglet **Actions** : le workflow « Valider, construire et publier » se lance à chaque envoi sur `main`. Au premier passage, attendre qu'il soit vert.
-4. L'adresse du site s'affiche à la fin du workflow et dans Settings, Pages (de la forme `https://<compte>.github.io/<dépôt>/`).
+1. Créer un dépôt **public** sur GitHub et y envoyer le contenu de ce dossier (y compris le dossier caché `.github`). Vérifier ensuite que le fichier `.github/workflows/pages.yml` apparaît bien dans le dépôt.
+2. Dans le dépôt : **Settings**, puis **Pages**, puis **Build and deployment**, et choisir **Source : GitHub Actions**. Ne pas choisir « Deploy from a branch » : cette option ne propose que la racine ou `/docs`, jamais le dossier `site`, et elle servirait des fichiers sans l'API.
+3. Aller dans l'onglet **Actions**, ouvrir « Valider, construire et publier », puis **Run workflow** (ou « Re-run all jobs » s'il a déjà échoué). Attendre que les deux étapes soient vertes.
+4. L'adresse du site s'affiche à la fin du workflow et dans Settings, Pages (de la forme `https://<compte>.github.io/<dépôt>/`). C'est la racine du site : l'adresse ne contient pas `/site`.
+
+Le dossier `site/` du dépôt n'est qu'une partie du site. L'API (`api/v1/...`) est fabriquée à chaque publication à partir de `data/raw`, et n'existe donc pas dans le dépôt.
+
+## Dépannage
+
+| Ce que vous voyez | Cause probable | Que faire |
+|---|---|---|
+| La page s'affiche mais le message dit « fichiers de l'API introuvables » (HTTP 404) | Pages sert le dossier brut du dépôt et non le site construit | Settings, Pages, Source : **GitHub Actions**, puis relancer le workflow (étape 3 ci-dessus) |
+| La page affiche le texte du README | Pages est en mode « Deploy from a branch » | Même correction : Source : **GitHub Actions** |
+| L'onglet Actions ne montre aucun workflow | Le dossier caché `.github` n'a pas été envoyé | Dans le dépôt : Add file, Create new file, saisir le nom `.github/workflows/pages.yml` et y coller le contenu du fichier fourni |
+| Le workflow est rouge à l'étape « Valider les données » | Un fichier CSV enfreint une règle | Ouvrir l'étape : le message donne le fichier et la ligne à corriger |
+| Le workflow est rouge à l'étape « Publier » avec une erreur de type « Pages non trouvé » | La source de Pages n'était pas encore sur GitHub Actions | Régler la source (étape 2), puis « Re-run all jobs » |
+| Le workflow ne se lance pas du tout | La branche n'est ni `main` ni `master` | Utiliser **Run workflow** dans l'onglet Actions, ou renommer la branche |
+| Il n'y a pas de lien « Run workflow » | Les Actions sont désactivées | Settings, Actions, General : autoriser les actions |
+
+Pour vérifier d'un coup d'œil que tout est publié, ouvrir `https://<compte>.github.io/<dépôt>/api/v1/index.json` : un texte JSON doit s'afficher.
 
 ## Les pages du site
 
