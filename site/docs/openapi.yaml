@@ -1,0 +1,339 @@
+openapi: 3.0.3
+info:
+  title: API Feux de brousse
+  version: "1.0.0"
+  description: |
+    Indicateurs sur les feux de brousse détectés par satellite (NASA FIRMS, instrument MODIS).
+
+    **Une API de fichiers.** Chaque adresse ci-dessous est un fichier JSON précalculé et publié avec le site.
+    Il n'y a pas de paramètre de requête : pour obtenir un autre pays ou une autre année, on change l'adresse.
+    Les fichiers sont régénérés à chaque mise à jour des données du dépôt.
+
+    **Seuil de confiance.** Les indicateurs (`resume`, `mensuel`, `foyers`) ne comptent que les détections dont la
+    confiance est supérieure ou égale au seuil indiqué dans chaque réponse (`seuil_confiance`, 85 par défaut).
+    Le fichier `detections` contient au contraire toutes les détections, pour appliquer votre propre seuil.
+
+    **À savoir.** MODIS détecte des foyers d'environ 1 km de côté : un foyer n'est pas une surface brûlée.
+    Les satellites Aqua et Terra ne passent qu'à certaines heures, et la détection de nuit est moins fiable.
+
+    **Source et citation.** Données NASA FIRMS (https://firms.modaps.eosdis.nasa.gov/). Merci de citer la source.
+
+    Les appels depuis un autre site web sont autorisés (CORS ouvert).
+servers:
+  - url: ../api/v1
+    description: Même site que cette documentation
+tags:
+  - name: Catalogue
+    description: Pays et années disponibles
+  - name: Indicateurs
+    description: Chiffres calculés au seuil de confiance
+  - name: Données
+    description: Détections individuelles
+paths:
+  /index.json:
+    get:
+      tags: [Catalogue]
+      summary: Catalogue des pays et des années
+      description: Point d'entrée de l'API. Liste les pays disponibles, leurs années, et la date de génération.
+      responses:
+        "200":
+          description: Catalogue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Catalogue" }
+              example:
+                version: v1
+                genere_le: "2026-12-01T14:42:42Z"
+                seuil_confiance: 85
+                pays:
+                  - { code: CMR, nom: Cameroun, annees: [2023], source: MODIS }
+  /{pays}/index.json:
+    get:
+      tags: [Catalogue]
+      summary: Années disponibles pour un pays
+      description: Liste, pour chaque année, les adresses relatives des fichiers.
+      parameters:
+        - $ref: "#/components/parameters/pays"
+      responses:
+        "200":
+          description: Années du pays
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IndexPays" }
+              example:
+                code: CMR
+                nom: Cameroun
+                annees:
+                  - { annee: 2023, resume: "2023/resume.json", mensuel: "2023/mensuel.json", foyers: "2023/foyers.geojson", detections: "2023/detections.json" }
+        "404": { $ref: "#/components/responses/introuvable" }
+  /{pays}/{annee}/resume.json:
+    get:
+      tags: [Indicateurs]
+      summary: Résumé d'une année
+      description: |
+        Chiffres clés de l'année : nombre de foyers, FRP moyen et maximal, confiance moyenne, mois le plus actif,
+        répartition par satellite et jour/nuit, et les 5 détections les plus intenses.
+        Le FRP (puissance radiative du feu) est en mégawatts (MW).
+      parameters:
+        - $ref: "#/components/parameters/pays"
+        - $ref: "#/components/parameters/annee"
+      responses:
+        "200":
+          description: Résumé annuel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Resume" }
+              example:
+                pays: CMR
+                nom: Cameroun
+                annee: 2023
+                source: MODIS (NASA FIRMS)
+                seuil_confiance: 85
+                periode: { debut: "2023-01-01", fin: "2023-12-31" }
+                detections_avant_seuil: 42962
+                foyers: 6472
+                frp_moy: 83.5
+                frp_max: 1035.7
+                conf_moy: 92.3
+                part_retenue: 15.1
+                mois_pic: { mois: 2, nom: Février, foyers: 3907 }
+                par_satellite:
+                  Aqua: { foyers: 5492, part: 84.9 }
+                  Terra: { foyers: 980, part: 15.1 }
+                jour_nuit:
+                  Jour: { foyers: 5981, part: 92.4 }
+                  Nuit: { foyers: 491, part: 7.6 }
+                top:
+                  - { date: "2023-02-20", lat: 5.5989, lon: 13.4945, frp: 1035.7, confiance: 100, satellite: Aqua, jour_nuit: Jour }
+        "404": { $ref: "#/components/responses/introuvable" }
+  /{pays}/{annee}/mensuel.json:
+    get:
+      tags: [Indicateurs]
+      summary: Indicateurs mois par mois
+      description: Douze entrées (janvier à décembre), avec pour chaque mois les chiffres clés et les 5 détections les plus intenses.
+      parameters:
+        - $ref: "#/components/parameters/pays"
+        - $ref: "#/components/parameters/annee"
+      responses:
+        "200":
+          description: Indicateurs mensuels
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mensuel" }
+        "404": { $ref: "#/components/responses/introuvable" }
+  /{pays}/{annee}/foyers.geojson:
+    get:
+      tags: [Données]
+      summary: Détections les plus intenses (GeoJSON)
+      description: |
+        Les détections au-dessus du seuil de confiance, triées par FRP décroissant et limitées à un nombre maximal
+        (champ `properties.maximum`). Prêt à charger dans QGIS, Leaflet ou tout outil SIG.
+      parameters:
+        - $ref: "#/components/parameters/pays"
+        - $ref: "#/components/parameters/annee"
+      responses:
+        "200":
+          description: Collection GeoJSON de points
+          content:
+            application/geo+json:
+              schema: { $ref: "#/components/schemas/Foyers" }
+        "404": { $ref: "#/components/responses/introuvable" }
+  /{pays}/{annee}/detections.json:
+    get:
+      tags: [Données]
+      summary: Toutes les détections de l'année (format compact)
+      description: |
+        Toutes les détections, sans seuil de confiance, sous forme de tableau compact : chaque ligne est
+        `[date, latitude, longitude, confiance, frp, indice_satellite, indice_jour_nuit]`.
+        Les indices renvoient aux listes `sat` et `dn` du même fichier. Fichier volumineux (plusieurs Mo).
+      parameters:
+        - $ref: "#/components/parameters/pays"
+        - $ref: "#/components/parameters/annee"
+      responses:
+        "200":
+          description: Détections compactes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Detections" }
+              example:
+                colonnes: [date, lat, lon, confiance, frp, sat, dn]
+                sat: [Aqua, Terra]
+                dn: [Jour, Nuit]
+                rows:
+                  - ["2023-01-01", 8.505, 13.898, 80, 66.7, 1, 0]
+        "404": { $ref: "#/components/responses/introuvable" }
+components:
+  parameters:
+    pays:
+      name: pays
+      in: path
+      required: true
+      description: Code ISO 3166-1 alpha-3 du pays, en majuscules. La liste est dans le catalogue.
+      schema: { type: string, pattern: "^[A-Z]{3}$", example: CMR }
+    annee:
+      name: annee
+      in: path
+      required: true
+      description: Année sur quatre chiffres. Les années disponibles sont dans le catalogue.
+      schema: { type: integer, minimum: 2000, example: 2023 }
+  responses:
+    introuvable:
+      description: Pays ou année absents (le fichier n'existe pas). Consultez le catalogue.
+  schemas:
+    Catalogue:
+      type: object
+      properties:
+        version: { type: string, example: v1 }
+        genere_le: { type: string, format: date-time, description: Date de génération du site (UTC) }
+        seuil_confiance: { type: integer, description: Seuil appliqué aux indicateurs }
+        pays:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string, example: CMR }
+              nom: { type: string, example: Cameroun }
+              annees: { type: array, items: { type: integer } }
+              source: { type: string, example: MODIS }
+    IndexPays:
+      type: object
+      properties:
+        code: { type: string }
+        nom: { type: string }
+        annees:
+          type: array
+          items:
+            type: object
+            properties:
+              annee: { type: integer }
+              resume: { type: string, description: Adresse relative }
+              mensuel: { type: string }
+              foyers: { type: string }
+              detections: { type: string }
+    Foyer:
+      type: object
+      description: Une détection de feu.
+      properties:
+        date: { type: string, format: date }
+        lat: { type: number, description: Latitude (WGS84) }
+        lon: { type: number, description: Longitude (WGS84) }
+        frp: { type: number, description: Puissance radiative du feu, en MW }
+        confiance: { type: number, minimum: 0, maximum: 100 }
+        satellite: { type: string, enum: [Aqua, Terra] }
+        jour_nuit: { type: string, enum: [Jour, Nuit] }
+    Part:
+      type: object
+      properties:
+        foyers: { type: integer }
+        part: { type: number, description: Pourcentage du total retenu }
+    Resume:
+      type: object
+      properties:
+        pays: { type: string }
+        nom: { type: string }
+        annee: { type: integer }
+        source: { type: string }
+        seuil_confiance: { type: integer }
+        periode:
+          type: object
+          properties:
+            debut: { type: string, format: date }
+            fin: { type: string, format: date }
+        detections_avant_seuil: { type: integer, description: Toutes les détections du fichier, avant application du seuil }
+        foyers: { type: integer, description: Détections retenues (confiance supérieure ou égale au seuil) }
+        frp_moy: { type: number, nullable: true, description: FRP moyen en MW }
+        frp_max: { type: number, nullable: true, description: FRP maximal en MW }
+        conf_moy: { type: number, nullable: true, description: Confiance moyenne des détections retenues }
+        part_retenue: { type: number, description: Pourcentage de détections retenues }
+        mois_pic:
+          type: object
+          nullable: true
+          properties:
+            mois: { type: integer, minimum: 1, maximum: 12 }
+            nom: { type: string }
+            foyers: { type: integer }
+        par_satellite:
+          type: object
+          properties:
+            Aqua: { $ref: "#/components/schemas/Part" }
+            Terra: { $ref: "#/components/schemas/Part" }
+        jour_nuit:
+          type: object
+          properties:
+            Jour: { $ref: "#/components/schemas/Part" }
+            Nuit: { $ref: "#/components/schemas/Part" }
+        top:
+          type: array
+          description: Les 5 détections les plus intenses
+          items: { $ref: "#/components/schemas/Foyer" }
+    Mensuel:
+      type: object
+      properties:
+        pays: { type: string }
+        nom: { type: string }
+        annee: { type: integer }
+        seuil_confiance: { type: integer }
+        mois:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items:
+            type: object
+            properties:
+              mois: { type: integer, minimum: 1, maximum: 12 }
+              nom: { type: string }
+              foyers: { type: integer }
+              frp_moy: { type: number, nullable: true }
+              frp_max: { type: number, nullable: true }
+              conf_moy: { type: number, nullable: true }
+              aqua: { type: integer }
+              terra: { type: integer }
+              jour: { type: integer }
+              nuit: { type: integer }
+              top:
+                type: array
+                items: { $ref: "#/components/schemas/Foyer" }
+    Foyers:
+      type: object
+      description: GeoJSON FeatureCollection de points.
+      properties:
+        type: { type: string, enum: [FeatureCollection] }
+        properties:
+          type: object
+          properties:
+            pays: { type: string }
+            annee: { type: integer }
+            seuil_confiance: { type: integer }
+            tri: { type: string }
+            maximum: { type: integer }
+        features:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [Feature] }
+              geometry:
+                type: object
+                properties:
+                  type: { type: string, enum: [Point] }
+                  coordinates: { type: array, items: { type: number }, description: "[longitude, latitude]" }
+              properties:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  frp: { type: number }
+                  confiance: { type: number }
+                  satellite: { type: string }
+                  jour_nuit: { type: string }
+    Detections:
+      type: object
+      properties:
+        colonnes: { type: array, items: { type: string } }
+        sat: { type: array, items: { type: string }, description: "Libellés des satellites (indice 0 = Aqua, 1 = Terra)" }
+        dn: { type: array, items: { type: string }, description: "Libellés jour/nuit (indice 0 = Jour, 1 = Nuit)" }
+        rows:
+          type: array
+          items:
+            type: array
+            description: "[date, lat, lon, confiance, frp, indice_satellite, indice_jour_nuit]"
+            items: {}

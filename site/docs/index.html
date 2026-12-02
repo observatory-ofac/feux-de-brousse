@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API Feux de brousse · Documentation</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+  <style>
+    .doc-intro pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 13px; }
+    .doc-intro code { font-size: 13px; }
+    .doc-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 0; font-size: 14px; }
+    .doc-links a { color: var(--accent); }
+    #swagger-ui { margin-top: 24px; }
+    .swagger-ui .info { display: none; }
+  </style>
+</head>
+<body>
+<div class="fb">
+  <nav class="fb-nav" aria-label="Pages du site">
+    <a href="../">Tableau de bord</a>
+    <a href="../bulletin/">Bulletin</a>
+    <a href="./" aria-current="page">API et documentation</a>
+  </nav>
+
+  <header class="fb-head">
+    <h1>API Feux de brousse</h1>
+    <p class="fb-lead">Les mêmes chiffres que le tableau de bord et le bulletin, en fichiers JSON libres d’accès.</p>
+  </header>
+
+  <section class="doc-intro">
+    <h2>Pour commencer</h2>
+    <p>L’API est un ensemble de fichiers précalculés : pas de clé, pas d’inscription, pas de paramètre de requête. Pour un autre pays ou une autre année, on change l’adresse. Le point d’entrée est le catalogue, qui liste les pays et les années disponibles.</p>
+    <pre><code>// Catalogue : pays et années disponibles
+const base = new URL('../api/v1/', location.href);
+const catalogue = await (await fetch(new URL('index.json', base))).json();
+
+// Résumé du Cameroun en 2023
+const resume = await (await fetch(new URL('CMR/2023/resume.json', base))).json();
+console.log(resume.foyers, resume.frp_moy);</code></pre>
+    <p>Depuis un autre site, remplacez <code>base</code> par l’adresse complète de ce site, suivie de <code>/api/v1/</code>. Les appels depuis d’autres sites sont autorisés.</p>
+    <div class="doc-links">
+      <a href="../api/v1/index.json">Ouvrir le catalogue</a>
+      <a href="openapi.yaml">Télécharger la spécification OpenAPI</a>
+    </div>
+    <p class="fb-note">Chaque indicateur compte les détections dont la confiance atteint le seuil indiqué dans la réponse (85 par défaut). Un foyer MODIS couvre environ 1 km : ce n’est pas une surface brûlée.</p>
+  </section>
+
+  <h2>Référence des adresses</h2>
+  <p class="fb-sub">Le bouton « Try it out » interroge directement les fichiers de ce site.</p>
+  <div id="swagger-ui"></div>
+
+  <footer class="fb-foot">Source des données : NASA FIRMS, instrument MODIS. Merci de citer la source.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+<script>
+  window.ui = SwaggerUIBundle({
+    url: 'openapi.yaml',
+    dom_id: '#swagger-ui',
+    docExpansion: 'list',
+    defaultModelsExpandDepth: -1,
+    tryItOutEnabled: false
+  });
+</script>
+</body>
+</html>

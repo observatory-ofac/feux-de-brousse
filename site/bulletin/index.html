@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bulletin feux de brousse</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="bulletin.css">
+</head>
+<body>
+<div class="fb">
+  <nav class="fb-nav" aria-label="Pages du site">
+    <a href="../">Tableau de bord</a>
+    <a href="./" aria-current="page">Bulletin</a>
+    <a href="../docs/">API et documentation</a>
+  </nav>
+
+  <header class="fb-head bl-noprint">
+    <h1>Bulletin feux de brousse</h1>
+    <p class="fb-lead">Choisissez un pays et une période : le bulletin se compose à partir des données de l’API.</p>
+  </header>
+
+  <form class="fb-filters bl-noprint" id="form" aria-label="Choix du bulletin">
+    <label class="fb-f">Pays
+      <select id="b-pays" aria-label="Pays"></select>
+    </label>
+    <label class="fb-f">Année
+      <select id="b-annee" aria-label="Année"></select>
+    </label>
+    <label class="fb-f">Période
+      <select id="b-periode" aria-label="Période"></select>
+    </label>
+    <button type="submit" class="fb-reset">Afficher le bulletin</button>
+  </form>
+
+  <div class="fb-error" id="b-erreur" hidden></div>
+
+  <article class="bl" id="bulletin" aria-live="polite">
+    <p class="fb-sub">Chargement…</p>
+  </article>
+
+  <div class="bl-actions bl-noprint" id="b-actions" hidden>
+    <button type="button" class="fb-reset" id="b-print">Imprimer ou enregistrer en PDF</button>
+    <button type="button" class="fb-reset" id="b-copy">Copier la version courte</button>
+    <span id="b-copied" role="status"></span>
+  </div>
+
+  <details class="bl-court bl-noprint" id="b-court" hidden>
+    <summary>Version courte pour un message (SMS, WhatsApp)</summary>
+    <textarea id="b-texte" rows="5" readonly aria-label="Version courte du bulletin"></textarea>
+  </details>
+</div>
+
+<script src="bulletin.js"></script>
+</body>
+</html>

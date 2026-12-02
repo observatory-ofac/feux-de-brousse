@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi des feux de brousse</title>
+  <meta name="description" content="Tableau de bord des feux de brousse détectés par satellite (NASA FIRMS, MODIS).">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="fb" id="app">
+  <nav class="fb-nav" aria-label="Pages du site">
+    <a href="./" aria-current="page">Tableau de bord</a>
+    <a href="bulletin/">Bulletin</a>
+    <a href="docs/">API et documentation</a>
+  </nav>
+
+  <header class="fb-head">
+    <h1 id="titre">Suivi des feux de brousse</h1>
+    <p class="fb-lead" id="resume">Chargement des données…</p>
+  </header>
+
+  <div class="fb-filters" role="group" aria-label="Filtres">
+    <label class="fb-f">Pays
+      <select id="f-pays" aria-label="Pays"></select>
+    </label>
+    <label class="fb-f">Année
+      <select id="f-annee" aria-label="Année"><option value="">Toutes</option></select>
+    </label>
+    <label class="fb-f">Confiance minimale
+      <select id="f-conf" aria-label="Confiance minimale">
+        <option value="0">Toutes</option>
+        <option value="50">≥ 50</option>
+        <option value="70">≥ 70</option>
+        <option value="85" selected>≥ 85</option>
+        <option value="90">≥ 90</option>
+      </select>
+    </label>
+    <label class="fb-f">Satellite
+      <select id="f-sat" aria-label="Satellite">
+        <option value="">Tous</option>
+        <option value="Aqua">Aqua</option>
+        <option value="Terra">Terra</option>
+      </select>
+    </label>
+    <label class="fb-f">Jour / nuit
+      <select id="f-dn" aria-label="Jour ou nuit">
+        <option value="">Tous</option>
+        <option value="Jour">Jour</option>
+        <option value="Nuit">Nuit</option>
+      </select>
+    </label>
+    <button type="button" class="fb-reset" id="f-reset">Réinitialiser</button>
+  </div>
+
+  <div class="fb-error" id="erreur" hidden></div>
+
+  <nav class="fb-tabs" role="tablist" aria-label="Sections du tableau de bord">
+    <button type="button" role="tab" class="fb-tab" data-tab="vue" id="tab-vue" aria-selected="true" aria-controls="vue">Vue d’ensemble</button>
+    <button type="button" role="tab" class="fb-tab" data-tab="intensite" id="tab-intensite" aria-selected="false" aria-controls="intensite">Intensité (FRP)</button>
+    <button type="button" role="tab" class="fb-tab" data-tab="carte" id="tab-carte" aria-selected="false" aria-controls="carte">Carte</button>
+    <button type="button" role="tab" class="fb-tab" data-tab="qualite" id="tab-qualite" aria-selected="false" aria-controls="qualite">Qualité</button>
+    <button type="button" role="tab" class="fb-tab" data-tab="donnees" id="tab-donnees" aria-selected="false" aria-controls="donnees">Données</button>
+  </nav>
+
+  <section class="fb-section" id="vue" role="tabpanel" aria-labelledby="tab-vue">
+    <div class="fb-cards">
+      <div class="fb-card"><div class="fb-k">Foyers détectés</div><div class="fb-v" id="k-foyers">—</div><div class="fb-w">Année et filtres choisis</div></div>
+      <div class="fb-card"><div class="fb-k">FRP moyen</div><div class="fb-v" id="k-frp-moy">—</div><div class="fb-w">MW par détection</div></div>
+      <div class="fb-card"><div class="fb-k">FRP maximal</div><div class="fb-v" id="k-frp-max">—</div><div class="fb-w">MW, détection la plus intense</div></div>
+      <div class="fb-card"><div class="fb-k">Confiance moyenne</div><div class="fb-v" id="k-conf">—</div><div class="fb-w">sur 100</div></div>
+      <div class="fb-card"><div class="fb-k">Mois le plus actif</div><div class="fb-v" id="k-pic">—</div><div class="fb-w">en nombre de foyers</div></div>
+    </div>
+
+    <h2>Foyers détectés par mois</h2>
+    <p class="fb-sub">La saison sèche concentre l’essentiel des feux ; la saison des pluies est presque vide.</p>
+    <div class="fb-chart" id="c-mensuel"></div>
+
+    <h2>Évolution par année</h2>
+    <p class="fb-sub">Foyers détectés pour chaque année disponible du pays, avec les mêmes filtres de confiance, satellite et jour/nuit.</p>
+    <div class="fb-chart fb-chart-s" id="c-annuel"></div>
+    <p class="fb-note" id="note-annee" hidden>Une seule année est disponible pour ce pays. Pour comparer dans le temps, ajoutez les exports FIRMS des autres années (voir le guide de contribution du dépôt).</p>
+  </section>
+
+  <section class="fb-section" id="intensite" role="tabpanel" aria-labelledby="tab-intensite" hidden>
+    <h2>FRP moyen par mois</h2>
+    <p class="fb-sub">La puissance radiative du feu (FRP, en mégawatts) mesure l’énergie dégagée : plus elle est haute, plus le feu est intense.</p>
+    <div class="fb-chart" id="c-frp-moy"></div>
+
+    <h2>FRP maximal par mois</h2>
+    <div class="fb-chart" id="c-frp-max"></div>
+
+    <h2>Répartition des détections selon le FRP</h2>
+    <p class="fb-sub">La plupart des feux sont modestes ; une minorité très intense tire la moyenne vers le haut.</p>
+    <div class="fb-chart fb-chart-s" id="c-frp-bins"></div>
+  </section>
+
+  <section class="fb-section" id="carte" role="tabpanel" aria-labelledby="tab-carte" hidden>
+    <h2>Où brûlent les feux</h2>
+    <p class="fb-sub">Un point par détection, plus gros quand le FRP est élevé. <span id="carte-note" hidden></span></p>
+    <div class="fb-chart fb-map" id="c-carte"></div>
+  </section>
+
+  <section class="fb-section" id="qualite" role="tabpanel" aria-labelledby="tab-qualite" hidden>
+    <div class="fb-cards">
+      <div class="fb-card"><div class="fb-k">Détections avant seuil</div><div class="fb-v" id="q-total">—</div><div class="fb-w">avec année, satellite et jour/nuit choisis</div></div>
+      <div class="fb-card"><div class="fb-k">Retenues</div><div class="fb-v" id="q-retenus">—</div><div class="fb-w">au-dessus du seuil de confiance</div></div>
+      <div class="fb-card"><div class="fb-k">Part retenue</div><div class="fb-v" id="q-part">—</div><div class="fb-w">des détections</div></div>
+    </div>
+
+    <h2>Distribution de la confiance</h2>
+    <p class="fb-sub">Barres pleines : détections retenues par le seuil. Barres pâles : écartées.</p>
+    <div class="fb-chart fb-chart-s" id="c-conf"></div>
+
+    <div class="fb-two">
+      <div><h2>Par satellite</h2><div class="fb-hb" id="c-sat"></div></div>
+      <div><h2>Jour et nuit</h2><div class="fb-hb" id="c-dn"></div></div>
+    </div>
+    <p class="fb-note">Aqua et Terra ne passent qu’à certaines heures, et la détection de nuit est moins fiable : une variation de leur part d’une année à l’autre peut fausser une comparaison brute.</p>
+  </section>
+
+  <section class="fb-section" id="donnees" role="tabpanel" aria-labelledby="tab-donnees" hidden>
+    <h2>Les 50 détections les plus intenses</h2>
+    <p class="fb-sub">Classées par FRP décroissant.</p>
+    <div class="fb-scroll">
+      <table class="fb-table">
+        <thead><tr>
+          <th>#</th><th>Date</th><th>Latitude</th><th>Longitude</th><th>Confiance</th><th>FRP (MW)</th><th>Satellite</th><th>Jour / nuit</th>
+        </tr></thead>
+        <tbody id="t-top"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="fb-foot">
+    <span id="pied">Source : NASA FIRMS, instrument MODIS (Terra et Aqua).</span>
+    Ces chiffres sont aussi disponibles par l’<a href="docs/">API</a> et sous forme de <a href="bulletin/">bulletin</a>.
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="app.js"></script>
+</body>
+</html>

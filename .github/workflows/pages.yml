@@ -1,0 +1,51 @@
+name: Valider, construire et publier
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    name: Valider les données et construire le site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Échoue avec un message clair si un CSV ne respecte pas les règles (voir CONTRIBUTING.md)
+      - name: Valider les données
+        run: python scripts/build_api.py --check
+
+      - name: Construire le site et l'API
+        run: python scripts/build_api.py --out _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publier:
+    name: Publier sur GitHub Pages
+    needs: construire
+    # Les pull requests sont seulement validées et construites, jamais publiées
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4
